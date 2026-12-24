@@ -1,7 +1,6 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
-const https = require('https');
 const bcrypt = require('bcrypt');
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
@@ -57,46 +56,76 @@ passport.use(new GoogleStrategy({
 app.use(express.json());
 app.use(cookieParser());
 
-connectDatabase();
+// The tests empty their database after every test, so they never come near the real one.
+if (process.env.NODE_ENV !== 'test') connectDatabase();
 
-const fetchClosingPrice = async (symbol, date) => {
-  const options = {
-    method: 'GET',
-    hostname: 'data.alpaca.markets',
-    path: `/v2/stocks/${symbol}/bars?timeframe=1Day&start=${date}&end=${date}&limit=1`,
-    headers: {
-      accept: 'application/json',
-      'APCA-API-KEY-ID': process.env.ALPACA_API_KEY,
-      'APCA-API-SECRET-KEY': process.env.ALPACA_SECRET_KEY,
-    },
-  };
+const DATA = 'https://data.alpaca.markets';
+const TRADING = 'https://paper-api.alpaca.markets';
 
-  return new Promise((resolve, reject) => {
-    const req = https.request(options, (response) => {
-      const chunks = [];
-
-      response.on('data', (chunk) => {
-        chunks.push(chunk);
-      });
-
-      response.on('end', () => {
-        const body = Buffer.concat(chunks);
-        const parsedData = JSON.parse(body.toString());
-        let closingPrice = 0;
-        if (parsedData.bars && Array.isArray(parsedData.bars) && parsedData.bars.length > 0) {
-          closingPrice = parsedData.bars[0].c || 0;
-        }
-        resolve(closingPrice);
-      });
+// What Alpaca answers. Throws when it refuses or takes longer than 10 seconds.
+const alpaca = async (url, params) => {
+  try {
+    const { data } = await axios.get(url, {
+      params,
+      timeout: 10000,
+      headers: {
+        'APCA-API-KEY-ID': process.env.ALPACA_API_KEY,
+        'APCA-API-SECRET-KEY': process.env.ALPACA_SECRET_KEY,
+      },
     });
-
-    req.on('error', (e) => {
-      reject(e);
-    });
-
-    req.end();
-  });
+    return data;
+  } catch ({ message, response }) {
+    // Axios puts the whole request into its error, and logging that would write down the keys.
+    throw Object.assign(new Error(message), { response: response && { status: response.status, data: response.data } });
+  }
 };
+
+// Alpaca refuses the whole list when one ticker has anything but letters and dots in it, like BRK-B.
+const tickers = (symbols) => symbols.split(',').map(s => s.trim()).filter(s => /^[A-Z.]+$/i.test(s));
+
+const newYorkToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); // 2026-12-24
+const addDays = (date, days) => new Date(Date.parse(date) + days * 864e5).toISOString().slice(0, 10);
+
+const fetchLatestPrice = async (symbol) => {
+  const { bars } = await alpaca(`${DATA}/v2/stocks/bars/latest`, { symbols: symbol });
+  return Object.values(bars)[0]?.c || 0;
+};
+
+// What one share cost at the close of that day, or of the last trading day before it. 0 when there is no such share.
+// Counted in today's shares, so that a split since then doesn't look like a loss.
+const fetchClosingPrice = async (symbol, date) => {
+  const day = addDays(date, 0);
+  try {
+    const { bars } = await alpaca(`${DATA}/v2/stocks/${encodeURIComponent(symbol)}/bars`, {
+      timeframe: '1Day', start: addDays(day, -10), end: day, sort: 'desc', limit: 1, adjustment: 'split',
+    });
+    return bars?.[0]?.c || 0;
+  } catch (error) {
+    if (error.response?.status === 400) return 0; // a ticker that can't exist, like BRK-B
+    if (error.response?.status === 403) return fetchLatestPrice(symbol); // a free account gets no daily price for today
+    throw error;
+  }
+};
+
+// Looked up one by one and remembered: Alpaca's list of all assets is 15 MB, and it can't be narrowed down to a few symbols.
+const names = new Map();
+const assetNames = async (symbols) => {
+  await Promise.all(symbols.filter((symbol) => !names.has(symbol)).map(async (symbol) => {
+    try {
+      names.set(symbol, (await alpaca(`${TRADING}/v2/assets/${encodeURIComponent(symbol)}`)).name);
+    } catch (error) {
+      if (error.response?.status !== 404) throw error;
+    }
+  }));
+  return Object.fromEntries(symbols.filter((symbol) => names.has(symbol)).map((symbol) => [symbol, names.get(symbol)]));
+};
+
+// Browsers only take the cookie from another domain with SameSite=None, and only clear it with the attributes it was set with.
+const cookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: process.env.NODE_ENV === 'production' ? 'None' : 'lax',
+});
 
 app.get('/api/stock/price', async (req, res) => {
   try {
@@ -190,7 +219,8 @@ app.post('/api/users/login', async (req, res) => {
   try {
     const { email, password } = req.body;
     
-    if (!email || !password) {
+    // An object here would reach the database as an operator, and match somebody's account.
+    if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Email and password are required' });
     }
 
@@ -200,7 +230,8 @@ app.post('/api/users/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    const isPasswordValid = await bcrypt.compare(password, user.password);
+    // Accounts made with Google have no password.
+    const isPasswordValid = user.password && await bcrypt.compare(password, user.password);
     
     if (!isPasswordValid) {
       return res.status(401).json({ error: 'Invalid email or password' });
@@ -221,9 +252,7 @@ app.post('/api/users/login', async (req, res) => {
 
     // Set JWT as HTTP-only cookie
     res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production', // true in production
-      sameSite: process.env.NODE_ENV === 'production' ? 'None' : 'lax',
+      ...cookieOptions(),
       maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
     });
 
@@ -257,19 +286,13 @@ app.post('/api/portfolio', authenticateJWT, async (req, res) => {
     // Fetch closing price for purchase date
     const closingPrice = await fetchClosingPrice(symbol, date);
 
-    // Fetch latest bar for current price
+    if (!closingPrice) {
+      return res.status(400).json({ error: `No price found for ${symbol} on that day. Check the ticker and the date.` });
+    }
+
     let currentPrice = closingPrice;
     try {
-      const latestBarUrl = `https://data.alpaca.markets/v2/stocks/${symbol}/bars?timeframe=1Day&limit=1`;
-      const latestBarRes = await axios.get(latestBarUrl, {
-        headers: {
-          'APCA-API-KEY-ID': process.env.ALPACA_API_KEY,
-          'APCA-API-SECRET-KEY': process.env.ALPACA_SECRET_KEY,
-        },
-      });
-      if (latestBarRes.data && Array.isArray(latestBarRes.data.bars) && latestBarRes.data.bars.length > 0) {
-        currentPrice = latestBarRes.data.bars[0].c || closingPrice;
-      }
+      currentPrice = await fetchLatestPrice(symbol) || closingPrice;
     } catch (err) {
       console.error('Error fetching latest bar for current price:', err.message);
     }
@@ -334,6 +357,9 @@ app.put('/api/portfolio/:symbol/:date', authenticateJWT, async (req, res) => {
     const originalDate = new Date(date);
     const updatedDate = newDate ? new Date(newDate) : originalDate;
     const closingPrice = await fetchClosingPrice(symbol, updatedDate.toISOString().split('T')[0]);
+    if (!closingPrice) {
+      return res.status(400).json({ error: `No price found for ${symbol} on that day. Check the ticker and the date.` });
+    }
 
     // If date is changed, check for duplicate
     if (newDate && new Date(newDate).getTime() !== new Date(date).getTime()) {
@@ -362,18 +388,7 @@ app.put('/api/portfolio/:symbol/:date', authenticateJWT, async (req, res) => {
 
     // Fetch and update the latest current price
     try {
-      const latestBarUrl = `https://data.alpaca.markets/v2/stocks/${symbol}/bars?timeframe=1Day&limit=1`;
-      const latestBarRes = await axios.get(latestBarUrl, {
-        headers: {
-          'APCA-API-KEY-ID': process.env.ALPACA_API_KEY,
-          'APCA-API-SECRET-KEY': process.env.ALPACA_SECRET_KEY,
-        },
-      });
-      let currentPrice = closingPrice;
-      if (latestBarRes.data && Array.isArray(latestBarRes.data.bars) && latestBarRes.data.bars.length > 0) {
-        currentPrice = latestBarRes.data.bars[0].c || closingPrice;
-      }
-      updatedPortfolio.currentPrice = currentPrice;
+      updatedPortfolio.currentPrice = await fetchLatestPrice(symbol) || closingPrice;
       await updatedPortfolio.save();
     } catch (err) {
       console.error('Error updating current price after edit:', err.message);
@@ -421,7 +436,7 @@ app.get('/auth/google',
 );
 
 app.get('/auth/google/callback',
-  passport.authenticate('google', { failureRedirect: '/login', session: false }),
+  passport.authenticate('google', { failureRedirect: 'https://stoxly.netlify.app/login', session: false }),
   (req, res) => {
     // Generate JWT for the authenticated user
     const token = jwt.sign(
@@ -431,9 +446,7 @@ app.get('/auth/google/callback',
     );
     // Set JWT as HTTP-only cookie
     res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production', // true in production
-      sameSite: process.env.NODE_ENV === 'production' ? 'None' : 'lax',
+      ...cookieOptions(),
       maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
     });
     // Redirect to frontend without token in URL
@@ -442,11 +455,7 @@ app.get('/auth/google/callback',
 );
 
 app.post('/api/auth/logout', (req, res) => {
-  res.clearCookie('token', {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production', // true in production
-    sameSite: 'lax',
-  });
+  res.clearCookie('token', cookieOptions());
   res.json({ message: 'Logged out successfully' });
 });
 
@@ -461,19 +470,13 @@ app.get('/api/news', async (req, res) => {
       return res.status(400).json({ error: 'No valid symbols provided' });
     }
     // Fetch more news for all symbols at once
-    const newsUrl = `https://data.alpaca.markets/v1beta1/news?symbols=${symbolList.join(',')}&limit=20`;
-    const response = await axios.get(newsUrl, {
-      headers: {
-        'APCA-API-KEY-ID': process.env.ALPACA_API_KEY,
-        'APCA-API-SECRET-KEY': process.env.ALPACA_SECRET_KEY,
-      },
-    });
+    const { news } = await alpaca(`${DATA}/v1beta1/news`, { symbols: symbolList.join(), limit: 20 });
     // Only include news for the requested symbols, and only those with a large image
     const grouped = {};
     for (const symbol of symbolList) {
       grouped[symbol] = [];
     }
-    for (const article of response.data.news || []) {
+    for (const article of news || []) {
       const hasLargeImage = Array.isArray(article.images) && article.images.some(img => img.size === 'large');
       if (!hasLargeImage) continue;
       for (const symbol of symbolList) {
@@ -495,19 +498,7 @@ app.get('/api/asset-names', async (req, res) => {
     if (!symbols) {
       return res.status(400).json({ error: 'Symbols query parameter is required' });
     }
-    const url = `https://paper-api.alpaca.markets/v2/assets?symbols=${symbols}`;
-    const response = await axios.get(url, {
-      headers: {
-        'APCA-API-KEY-ID': process.env.ALPACA_API_KEY,
-        'APCA-API-SECRET-KEY': process.env.ALPACA_SECRET_KEY,
-      },
-    });
-    // Map symbol to name
-    const mapping = {};
-    for (const asset of response.data) {
-      mapping[asset.symbol] = asset.name;
-    }
-    res.json(mapping);
+    res.json(await assetNames(symbols.split(',').map(s => s.trim()).filter(Boolean)));
   } catch (error) {
     console.error('Error fetching asset names:', error.response?.data || error.message);
     res.status(500).json({ error: 'Failed to fetch asset names' });
@@ -522,17 +513,14 @@ app.get('/api/market/latest-bars', async (req, res) => {
       return res.status(400).json({ error: 'Symbols query parameter is required' });
     }
 
-    const url = `https://data.alpaca.markets/v2/stocks/bars/latest?symbols=${symbols}`;
-    const response = await axios.get(url, {
-      headers: {
-        'APCA-API-KEY-ID': process.env.ALPACA_API_KEY,
-        'APCA-API-SECRET-KEY': process.env.ALPACA_SECRET_KEY,
-      },
-    });
+    const symbolList = tickers(symbols);
+    if (symbolList.length === 0) {
+      return res.status(400).json({ error: 'No valid symbols provided' });
+    }
+    const { bars } = await alpaca(`${DATA}/v2/stocks/bars/latest`, { symbols: symbolList.join() });
 
-    // FIX: Use response.data.bars
     const latestBars = {};
-    for (const [symbol, data] of Object.entries(response.data.bars)) {
+    for (const [symbol, data] of Object.entries(bars)) {
       latestBars[symbol] = {
         c: data.c,
         h: data.h,
@@ -553,97 +541,33 @@ app.get('/api/market/latest-bars', async (req, res) => {
 // Get market movers
 app.get('/api/market/market-movers', async (req, res) => {
   try {
-    // Fetch top gainers and losers from Alpaca
-    const response = await axios.get('https://data.alpaca.markets/v1beta1/screener/stocks/movers?top=3', {
-      headers: {
-        'APCA-API-KEY-ID': process.env.ALPACA_API_KEY,
-        'APCA-API-SECRET-KEY': process.env.ALPACA_SECRET_KEY
-      }
-    });
-    
-
-    // Get all unique symbols from both gainers and losers
-    const allSymbols = [
-      ...response.data.gainers.map(stock => stock.symbol),
-      ...response.data.losers.map(stock => stock.symbol)
-    ];
-    
-
-    // Fetch asset names for all symbols
-    const assetNamesResponse = await axios.get(`https://paper-api.alpaca.markets/v2/assets?symbols=${allSymbols.join(',')}`, {
-      headers: {
-        'APCA-API-KEY-ID': process.env.ALPACA_API_KEY,
-        'APCA-API-SECRET-KEY': process.env.ALPACA_SECRET_KEY,
-      },
-    });
-    
-
-    // Create a mapping of symbol to name
-    const symbolToName = {};
-    assetNamesResponse.data.forEach(asset => {
-      symbolToName[asset.symbol] = asset.name;
-    });
-
-    // Process the response to get top 3 gainers and losers with names
-    const gainers = response.data.gainers.map(stock => ({
-      symbol: stock.symbol,
-      name: symbolToName[stock.symbol] || stock.symbol,
-      change: stock.change
-    }));
-
-    const losers = response.data.losers.map(stock => ({
-      symbol: stock.symbol,
-      name: symbolToName[stock.symbol] || stock.symbol,
-      change: stock.change
-    }));
-
-    const result = { gainers, losers };
-    res.json(result);
+    const { gainers, losers } = await alpaca(`${DATA}/v1beta1/screener/stocks/movers`, { top: 3 });
+    const known = await assetNames([...gainers, ...losers].map((stock) => stock.symbol)).catch(() => ({})); // worth showing without them, too
+    const named = ({ symbol, change }) => ({ symbol, name: known[symbol] || symbol, change });
+    res.json({ gainers: gainers.map(named), losers: losers.map(named) });
   } catch (error) {
     console.error('Error fetching market movers:', error.response?.data || error.message);
     res.status(500).json({ error: 'Failed to fetch market movers' });
   }
 });
 
-// Utility to get previous trading day (skipping weekends)
-function getPreviousTradingDay(date = new Date()) {
-  let d = new Date(date);
-  do {
-    d.setDate(d.getDate() - 1);
-  } while (d.getDay() === 0 || d.getDay() === 6); // 0 = Sunday, 6 = Saturday
-  return d.toISOString().split('T')[0];
-}
-
-// Endpoint to get yesterday's close for multiple symbols
+// The close of yesterday, or of the day given as `date`, for multiple symbols. When the market was closed, the last one before it.
 app.get('/api/market/yesterday-close', async (req, res) => {
   try {
-    const { symbols } = req.query;
+    const { symbols, date = addDays(newYorkToday(), -1) } = req.query;
     if (!symbols) {
       return res.status(400).json({ error: 'Symbols query parameter is required' });
     }
-    const symbolList = symbols.split(',').map(s => s.trim()).filter(Boolean);
+    const symbolList = tickers(symbols);
     if (symbolList.length === 0) {
       return res.status(400).json({ error: 'No valid symbols provided' });
     }
-    // Fetch the last 5 trading days of data to ensure we get a close price
-    const today = new Date().toISOString().split('T')[0];
-    const fiveDaysAgo = new Date();
-    fiveDaysAgo.setDate(fiveDaysAgo.getDate() - 5); // Go back 5 calendar days
-    const formattedFiveDaysAgo = fiveDaysAgo.toISOString().split('T')[0];
-
-    const url = `https://data.alpaca.markets/v2/stocks/bars?symbols=${symbolList.join(',')}&timeframe=1Day&start=${formattedFiveDaysAgo}&end=${today}&feed=iex`;
-    const response = await axios.get(url, {
-      headers: {
-        'APCA-API-KEY-ID': process.env.ALPACA_API_KEY,
-        'APCA-API-SECRET-KEY': process.env.ALPACA_SECRET_KEY,
-      },
+    const { bars } = await alpaca(`${DATA}/v2/stocks/bars`, {
+      symbols: symbolList.join(), timeframe: '1Day', start: addDays(date, -10), end: date, adjustment: 'split', limit: 10000,
     });
     const closes = {};
     for (const symbol of symbolList) {
-      // Find the most recent closing price from the returned bars
-      const bars = response.data.bars?.[symbol] || [];
-      const mostRecentBar = bars.length > 0 ? bars[bars.length - 1] : null;
-      closes[symbol] = mostRecentBar ? mostRecentBar.c : null;
+      closes[symbol] = bars[symbol]?.at(-1).c ?? null;
     }
     res.json(closes);
   } catch (error) {
@@ -652,16 +576,11 @@ app.get('/api/market/yesterday-close', async (req, res) => {
   }
 });
 
-// Market Calendar endpoint
+// Market Calendar endpoint: the trading days round today, out of the 15,000 that Alpaca knows
 app.get('/api/market/calendar', async (req, res) => {
   try {
-    const response = await axios.get('https://paper-api.alpaca.markets/v2/calendar', {
-      headers: {
-        'APCA-API-KEY-ID': process.env.ALPACA_API_KEY,
-        'APCA-API-SECRET-KEY': process.env.ALPACA_SECRET_KEY,
-      },
-    });
-    res.json(response.data);
+    const today = newYorkToday();
+    res.json(await alpaca(`${TRADING}/v2/calendar`, { start: addDays(today, -20), end: addDays(today, 70) }));
   } catch (error) {
     console.error('Error fetching market calendar:', error.response?.data || error.message);
     res.status(500).json({ error: 'Failed to fetch market calendar' });
@@ -675,10 +594,16 @@ app.get('/api/user/profile-picture', async (req, res) => {
   if (!imageUrl) {
     return res.status(400).json({ error: 'Image URL is required' });
   }
+  // Any other address would let a visitor browse from this server, and show pages in its name.
+  if (!/^https:\/\/lh\d+\.googleusercontent\.com\//.test(imageUrl)) {
+    return res.status(400).json({ error: 'Only profile pictures from Google are allowed' });
+  }
 
   try {
     const response = await axios.get(imageUrl, {
-      responseType: 'arraybuffer' // Get response as binary data
+      responseType: 'arraybuffer', // Get response as binary data
+      maxRedirects: 0,
+      timeout: 10000
     });
 
     // Set appropriate content type header

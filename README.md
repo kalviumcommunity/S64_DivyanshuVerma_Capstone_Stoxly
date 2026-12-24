@@ -114,7 +114,7 @@ Tracking stock investments manually can be challenging, leading to difficulties 
 
 ### 1. Create `.env` file
 ```env
-MONGODB_URI=your_mongodb_connection_string
+DB_URL=your_mongodb_connection_string
 JWT_SECRET=your_jwt_secret_key
 ALPACA_API_KEY=your_alpaca_api_key
 ALPACA_SECRET_KEY=your_alpaca_secret_key

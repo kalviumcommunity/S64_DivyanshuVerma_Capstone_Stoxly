@@ -10,7 +10,8 @@ get {
 }
 
 docs {
-  Get the closing price for a stock on a specific date.
+  Get the closing price for a stock on a specific date, or the last one before it when the market was closed.
+  Adjusted for later splits, and 0 when there is no such stock.
   
   Query Parameters:
   - symbol: Stock symbol (e.g., AAPL)

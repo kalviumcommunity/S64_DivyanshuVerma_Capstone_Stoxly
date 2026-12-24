@@ -59,6 +59,26 @@ describe('Portfolio Endpoints', () => {
       expect(response.body).toHaveProperty('currentPrice');
     });
 
+    it('should charge the last close for a day the market was closed', async () => {
+      const response = await request(app)
+        .post('/api/portfolio')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ symbol: 'AAPL', date: '2024-03-24', quantity: 10 });
+
+      expect(response.body.closingPrice).toBeGreaterThan(0);
+      expect(response.body.totalValue).toBeCloseTo(response.body.closingPrice * 10);
+    });
+
+    it('should not add a share that does not exist', async () => {
+      const response = await request(app)
+        .post('/api/portfolio')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ symbol: 'ZZZZZ', date: '2024-03-20', quantity: 10 });
+
+      expect(response.status).toBe(400);
+      expect(await Portfolio.countDocuments()).toBe(0);
+    });
+
     it('should not add stock without authentication', async () => {
       const response = await request(app)
         .post('/api/portfolio')
@@ -135,6 +155,21 @@ describe('Portfolio Endpoints', () => {
       expect(response.status).toBe(200);
       expect(response.body.stock).toHaveProperty('date');
       expect(new Date(response.body.stock.date).toISOString().split('T')[0]).toBe('2024-03-21');
+    });
+
+    it('should keep the purchase price when Alpaca refuses to answer', async () => {
+      const key = process.env.ALPACA_API_KEY;
+      process.env.ALPACA_API_KEY = 'wrong';
+      try {
+        await request(app)
+          .put('/api/portfolio/AAPL/2024-03-20')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ quantity: 15 });
+      } finally {
+        process.env.ALPACA_API_KEY = key;
+      }
+
+      expect((await Portfolio.findOne()).closingPrice).toBe(175.50);
     });
   });
 
