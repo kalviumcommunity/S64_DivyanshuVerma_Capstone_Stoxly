@@ -4,7 +4,7 @@ import { lastSession, loadCalendar, useNewYork } from './market';
 import { longDate, plainName, priceHolding } from './portfolio';
 import { keep, recall } from './store';
 
-// The server answers with all 33,000 names (1.8 MB), so the ones in use are kept.
+// Kept in the browser, since names hardly ever change.
 async function loadNames(symbols) {
   const known = recall('names') || {};
   if (symbols.some((symbol) => !(symbol in known))) {
@@ -15,15 +15,13 @@ async function loadNames(symbols) {
   return known;
 }
 
-// shortcut: one request per share, because /api/market/yesterday-close answers with the running session's own price.
-// Go back to that endpoint once the server is fixed.
 async function loadCloses(symbols, date) {
   const known = recall(`closes ${date}`, 'sessionStorage') || {};
-  for (const symbol of symbols.filter((s) => !known[s])) {
-    const { closingPrice } = await api(`/api/stock/price?symbol=${encodeURIComponent(symbol)}&date=${date}`);
-    if (closingPrice) known[symbol] = closingPrice;
+  const missing = symbols.filter((symbol) => !known[symbol]);
+  if (missing.length) {
+    Object.assign(known, await api(`/api/market/yesterday-close?symbols=${missing}&date=${date}`));
+    keep(`closes ${date}`, known, 'sessionStorage');
   }
-  keep(`closes ${date}`, known, 'sessionStorage');
   return known;
 }
 
