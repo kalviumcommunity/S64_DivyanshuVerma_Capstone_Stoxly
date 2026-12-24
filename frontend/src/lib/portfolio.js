@@ -1,5 +1,5 @@
 // A holding from the API: { symbol, quantity, date, closingPrice, currentPrice }.
-// closingPrice is what one share cost that day; the server stores 0 when the market was closed.
+// closingPrice is what one share cost that day. Old holdings can have 0, from a day the market was closed.
 export function priceHolding(holding) {
   const paid = holding.closingPrice || 0;
   const price = holding.currentPrice || paid;

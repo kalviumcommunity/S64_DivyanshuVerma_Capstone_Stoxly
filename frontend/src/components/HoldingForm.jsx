@@ -5,7 +5,7 @@ import { inputDate } from '../lib/portfolio';
 import './Form.css';
 
 /**
- * Asks for a purchase, or corrects a `holding`, and checks that the share traded that day.
+ * Asks for a purchase, or corrects a `holding`, and checks that there is a price for it.
  * Then calls onSave({ symbol, quantity, date, closingPrice }).
  */
 export default function HoldingForm({ label, holding, onSave }) {
@@ -19,7 +19,7 @@ export default function HoldingForm({ label, holding, onSave }) {
     setState({ busy: true });
     try {
       const { closingPrice } = await api(`/api/stock/price?symbol=${encodeURIComponent(symbol)}&date=${date}`);
-      if (!closingPrice) throw new Error(`No closing price for ${symbol} that day. Check the ticker, and pick a day the US market was open.`);
+      if (!closingPrice) throw new Error(`No price found for ${symbol} on that day. Check the ticker and the date.`);
       await onSave({ symbol, quantity: Number(quantity), date, closingPrice });
       form.reset();
       setState({});

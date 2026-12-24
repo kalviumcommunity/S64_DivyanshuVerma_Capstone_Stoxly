@@ -25,7 +25,7 @@ export function lastSession(calendar, { date, time }) {
   return { day: day.date, before: before.date };
 }
 
-// The server sends every trading day from 1970 to 2029, so the days round now are kept.
+// The trading days round now, kept until fewer than ten are left.
 export async function loadCalendar({ date } = newYork()) {
   const known = recall('calendar');
   if (known?.at(-10)?.date > date) return known;
