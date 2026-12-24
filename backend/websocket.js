@@ -3,15 +3,14 @@ const EventEmitter = require('events');
 const Portfolio = require('./models/portfolio');
 require('dotenv').config();
 
-function debounce(func, wait) {
-  let timeout;
-  return function executedFunction(...args) {
-    const later = () => {
-      clearTimeout(timeout);
-      func(...args);
-    };
-    clearTimeout(timeout);
-    timeout = setTimeout(later, wait);
+// Calls func once every `wait` ms at most. Waiting for a pause instead would never save a price while the market is busy.
+function throttle(func, wait) {
+  let timeout = null;
+  return () => {
+    timeout ??= setTimeout(() => {
+      timeout = null;
+      func();
+    }, wait);
   };
 }
 
@@ -189,22 +188,20 @@ class AlpacaWebSocket extends EventEmitter {
   }
 
   subscribeToSymbols(symbols) {
-    if (!this.isConnected || !this.isAuthenticated) {
-      console.log('Cannot subscribe: WebSocket not connected or not authenticated');
-      return;
-    }
-
+    // Remembered even before the stream is ready, which subscribes to all of them once it is.
     symbols.forEach(symbol => this.subscriptions.add(symbol));
     this.updateSubscriptions();
   }
 
   unsubscribeFromSymbols(symbols) {
+    if (symbols.length === 0) return;
+    symbols.forEach(symbol => this.subscriptions.delete(symbol));
+
     if (!this.isConnected || !this.isAuthenticated) {
       console.log('Cannot unsubscribe: WebSocket not connected or not authenticated');
       return;
     }
 
-    symbols.forEach(symbol => this.subscriptions.delete(symbol));
     const unsubscribeMsg = {
       action: 'unsubscribe',
       quotes: symbols
@@ -231,7 +228,7 @@ class AlpacaWebSocket extends EventEmitter {
     if (this.updateQueue.size === 0) return;
 
     const updates = Array.from(this.updateQueue.entries()).map(([symbol, price]) => ({
-      updateOne: {
+      updateMany: {
         filter: { symbol },
         update: {
           $set: {
@@ -252,7 +249,7 @@ class AlpacaWebSocket extends EventEmitter {
 }
 
 const alpacaWS = new AlpacaWebSocket();
-const debouncedProcessUpdates = debounce(() => {
+const saveSoon = throttle(() => {
   alpacaWS.processQueuedUpdates();
 }, 5000);
 
@@ -263,16 +260,25 @@ function setupWebSocketServer(server) {
 
   wss.on('connection', (ws) => {
     console.log('Frontend client connected');
+    ws.symbols = new Set();
+
+    // A free Alpaca account streams 30 shares at a time, so the ones nobody watches any more make room.
+    const release = (symbols) => {
+      symbols.forEach((symbol) => ws.symbols.delete(symbol));
+      const watched = new Set([...wss.clients].flatMap((client) => [...client.symbols]));
+      alpacaWS.unsubscribeFromSymbols(symbols.filter((symbol) => !watched.has(symbol)));
+    };
 
     const forwardData = async (data) => {
       if (ws.readyState === WebSocket.OPEN && Array.isArray(data)) {
         data.forEach(async (quote) => {
           if (quote.T === 'q') {
             const price = parseFloat(quote.p) || parseFloat(quote.bp);
+            if (!price) return; // nobody is bidding, which happens outside market hours
             const symbol = quote.S;
         
             alpacaWS.queuePriceUpdate(symbol, price);
-            debouncedProcessUpdates();
+            saveSoon();
 
             const transformed = {
               type: 'quote',
@@ -296,9 +302,12 @@ function setupWebSocketServer(server) {
       try {
         const data = JSON.parse(message);
         if (data.action === 'subscribe' && Array.isArray(data.symbols)) {
-          alpacaWS.subscribeToSymbols(data.symbols);
+          // Every visitor shares one line to Alpaca, so nothing goes down it that can't be a ticker.
+          const symbols = data.symbols.filter((symbol) => typeof symbol === 'string' && /^[A-Z.]+$/i.test(symbol));
+          symbols.forEach((symbol) => ws.symbols.add(symbol));
+          alpacaWS.subscribeToSymbols(symbols);
         } else if (data.action === 'unsubscribe' && Array.isArray(data.symbols)) {
-          alpacaWS.unsubscribeFromSymbols(data.symbols);
+          release(data.symbols);
         }
       } catch (error) {
         console.error('Invalid message format:', error);
@@ -307,6 +316,7 @@ function setupWebSocketServer(server) {
 
     ws.on('close', () => {
       alpacaWS.removeListener('data', forwardData);
+      release([...ws.symbols]);
       console.log('Frontend client disconnected');
     });
 
