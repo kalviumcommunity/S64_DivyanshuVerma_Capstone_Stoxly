@@ -1,0 +1,22 @@
+.coin {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  aspect-ratio: 1;
+}
+
+.coin > * {
+  grid-area: 1 / 1;
+}
+
+.coin img {
+  width: 100%;
+  height: auto;
+}
+
+.coin b {
+  color: var(--paper-light);
+  font: 800 1.15rem/1 var(--serif);
+}

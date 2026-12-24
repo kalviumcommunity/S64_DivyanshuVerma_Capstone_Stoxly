@@ -1,0 +1,49 @@
+.dialog {
+  width: min(34rem, calc(100vw - 32px));
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 24px 80px rgb(4 20 17 / 0.5);
+  animation: slip-in 0.6s var(--glide);
+}
+
+.dialog::backdrop {
+  background: rgb(7 39 35 / 0.72);
+  animation: appear 0.3s;
+}
+
+@keyframes slip-in {
+  from { translate: 0 60vh; rotate: 5deg; }
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+}
+
+.dialog > div {
+  display: grid;
+  justify-items: start;
+  gap: 1.5rem;
+  padding: clamp(2rem, 6vw, 3.2rem);
+  outline: 1.5px solid;
+  outline-offset: -14px;
+}
+
+.dialog h2 {
+  font-size: clamp(2rem, 6vw, 2.8rem);
+}
+
+.dialog form,
+.dialog .holding-form {
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+}
+
+.dialog .holding-form .button {
+  grid-column: 1 / -1;
+}
+
+.dialog .holding-form .field:nth-of-type(3) {
+  grid-column: 1 / -1;
+}

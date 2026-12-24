@@ -1,0 +1,174 @@
+.charts {
+  display: grid;
+  grid-template-columns: minmax(16rem, 21rem) minmax(0, 1fr);
+  gap: clamp(2rem, 4vw, 4rem);
+  min-height: 100svh;
+  padding: calc(var(--top) + 1.5rem) var(--edge) clamp(3rem, 5vw, 5rem);
+}
+
+.charts aside {
+  display: grid;
+  align-content: start;
+  gap: 1.4rem;
+  min-width: 0;
+}
+
+.charts li {
+  border-top: 1px solid var(--rule);
+}
+
+.charts li:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.charts li a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 0.7rem 0.6rem 0.4rem;
+  text-decoration: none;
+  transition: background 0.2s, color 0.2s;
+}
+
+.charts li a:hover {
+  background: rgb(12 59 53 / 0.08);
+}
+
+.charts li a[aria-current] {
+  background: var(--ink);
+}
+
+.charts li a[aria-current],
+.charts li a[aria-current] :is(.gain, .loss) {
+  color: var(--paper);
+}
+
+.charts li b {
+  display: block;
+  line-height: 1.25;
+}
+
+.charts li small {
+  display: block;
+  overflow: hidden;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.charts li .coin {
+  transition: rotate 0.7s var(--glide);
+}
+
+.charts li a:hover .coin {
+  rotate: 30deg;
+}
+
+.chart {
+  display: grid;
+  grid-template-rows: auto auto minmax(26rem, 1fr);
+  gap: 1.6rem;
+  min-width: 0;
+}
+
+.chart header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem 2rem;
+}
+
+.chart h1,
+.chart header p {
+  font: 800 clamp(2.2rem, 4.4vw, 4.4rem) / 1 var(--serif);
+  letter-spacing: -0.045em;
+}
+
+.chart dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  column-gap: 1.5rem;
+  border-block: 1px solid var(--ink);
+}
+
+.chart dl div {
+  padding: 0.7rem 0;
+}
+
+.chart dt {
+  font-size: 0.9375rem;
+}
+
+.chart dd {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.chart dd small {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+/* The widget is black on white; multiplied, it is printed on the page. */
+.chart iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  mix-blend-mode: multiply;
+}
+
+.charts-empty {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+  min-height: 100svh;
+  padding: calc(var(--top) + 1.5rem) var(--edge);
+}
+
+.charts-empty h1 {
+  font-size: min(8.6vw, 15.5svh);
+}
+
+@media (max-width: 860px) {
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .charts ul {
+    display: flex;
+    gap: 0.4rem;
+    margin-inline: calc(-1 * var(--edge));
+    padding: 0 var(--edge) 0.6rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .charts li,
+  .charts li:last-child {
+    flex: none;
+    border: 1px solid var(--rule);
+  }
+
+  .charts li a {
+    padding: 0.4rem 0.9rem 0.4rem 0.5rem;
+  }
+
+  .charts li small {
+    display: none;
+  }
+
+  .charts li .coin {
+    width: 2.1rem;
+  }
+
+  .chart {
+    grid-template-rows: auto 26rem auto;
+  }
+
+  .chart dl {
+    grid-template-columns: 1fr 1fr;
+    order: 1; /* the chart first, on the first screen */
+  }
+}

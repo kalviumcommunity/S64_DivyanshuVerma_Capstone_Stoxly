@@ -1,0 +1,59 @@
+/* Fields are the dotted lines of a paper form. */
+.field {
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+  min-width: 0;
+  height: 3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(circle at 2.5px 50%, currentColor 1.3px, transparent 1.7px) 0 100% / 7px 3px repeat-x;
+  font-size: 1.3125rem;
+  font-weight: 500;
+  outline: 0;
+}
+
+.field input::placeholder {
+  color: inherit;
+  opacity: 0.62;
+}
+
+.field input:focus {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 100% 3px no-repeat;
+}
+
+.form-error {
+  color: var(--loss);
+  font-weight: 600;
+}
+
+.form-error:empty {
+  display: none;
+}
+
+.holding-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr auto;
+  align-items: end;
+  gap: 1.2rem clamp(1rem, 2.4vw, 2.4rem);
+}
+
+.holding-form .form-error {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 860px) {
+  .holding-form {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .holding-form :is(.field:nth-of-type(3), .button) {
+    grid-column: 1 / -1;
+  }
+}

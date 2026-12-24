@@ -1,0 +1,44 @@
+.loader {
+  --r: calc(var(--socket) * min(100vw, 100svh));
+
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  transition: translate 0.9s cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.loader[data-away] {
+  translate: 0 -101%;
+}
+
+.loader > * {
+  grid-area: 1 / 1;
+}
+
+.loader-count {
+  font: 800 calc(var(--r) * 0.3) / 1 var(--serif);
+  letter-spacing: -0.05em;
+}
+
+.loader-legend {
+  position: relative;
+  animation: revolve 24s linear infinite;
+}
+
+.loader-legend i {
+  position: absolute;
+  bottom: 0;
+  left: -0.5em;
+  width: 1em;
+  height: calc(var(--r) * 1.17);
+  font: 700 max(0.75rem, calc(var(--r) * 0.095)) / 1 var(--serif);
+  text-align: center;
+  transform-origin: 50% 100%;
+}
+
+@keyframes revolve {
+  to { rotate: 360deg; }
+}

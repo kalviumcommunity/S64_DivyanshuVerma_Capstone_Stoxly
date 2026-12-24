@@ -8,6 +8,9 @@ yarn-error.log*
 dist
 build
 
+# Sources of the 3D coins, which the site doesn't load
+models
+
 # Environment files
 .env
 .env.local

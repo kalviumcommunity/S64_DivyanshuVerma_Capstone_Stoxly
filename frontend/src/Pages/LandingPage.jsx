@@ -1,289 +1,188 @@
-// src/components/LandingPage.jsx
-"use client"
-import React, { useEffect, useState, lazy, Suspense } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import HoldingForm from '../components/HoldingForm';
+import HoldingsTable from '../components/HoldingsTable';
+import Lines from '../components/Lines';
+import Perks from '../components/Perks';
+import { useShell } from '../components/Shell';
+import { api } from '../lib/api';
+import { longDate, money, priceHolding, signedMoney, signedPercent, sumUp } from '../lib/portfolio';
+import { useSeen } from '../lib/seen';
+import { APPLE, BOUGHT_ON, COIN_WORTH, priceHeight, useShares } from '../lib/shares';
 import './LandingPage.css';
-import Lenis from 'lenis';
-import { FaTwitter, FaLinkedinIn, FaGithub } from 'react-icons/fa';
-import { useGLTF } from '@react-three/drei'; // Import useGLTF here for preloading
 
-// Lazy load heavy components
-const Hero3DScene = lazy(() => import('../components/Hero3DScene'));
-const BitcoinModel = lazy(() => import('../components/BitcoinModel'));
-const CubeeModel = lazy(() => import('../components/CubeeModel'));
-const IconStrip = lazy(() => import('../components/IconStrip'));
-const ScrollFloat = lazy(() => import('../components/ScrollFloat'));
+const REPO = 'https://github.com/kalviumcommunity/S64_DivyanshuVerma_Capstone_Stoxly';
+const WORDS = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 
-// Loading fallback component
-const LoadingFallback = () => (
-  <div className="loading-fallback">
-    <div className="loading-spinner"></div>
-  </div>
-);
+// Apple's price as a line, with the ground between it and the purchase price hatched like an engraving.
+function PriceLine() {
+  const at = ({ x, y }) => `${(x * 100).toFixed(2)},${((1 - y) * 100).toFixed(2)}`;
+  const line = APPLE.map(at).join(' '), level = (1 - priceHeight(APPLE[0].price)) * 100;
+  return (
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <pattern id="hatch" width="0.5" height="100" patternUnits="userSpaceOnUse"><rect width="0.09" height="100" /></pattern>
+      <line x1="0" x2="100" y1={level} y2={level} className="ride-level" />
+      <g className="ride-drawn">
+        <polygon points={`${line} 100,${level} 0,${level}`} fill="url(#hatch)" />
+        <polyline points={line} />
+      </g>
+    </svg>
+  );
+}
 
-const LandingPage = () => {
-  const [isVisible, setIsVisible] = useState({
-    hero: true,
-    bitcoin: false,
-    cubee: false,
-    dashboard: false
-  });
+const Word = ({ i, children }) => <span className="line word" style={{ '--i': i, '--delay': '0.1s' }}><span>{children}</span></span>;
+
+export default function LandingPage() {
+  const root = useRef(null);
+  const director = useRef(null);
+  const { stage, entered } = useShell();
+  const returning = useRef(entered); // from another page, so the welcome has been seen
+  const { shares, pricedOn } = useShares();
+  const [own, setOwn] = useState([]);
+  const [passed, setPassed] = useState(0);
+  const [landed, setLanded] = useState(false); // the first coin has hit the paper, which prints the headline
+  useSeen(root, entered);
+
+  const market = sumUp(shares);
+  const rows = [...own, ...shares];
+  const total = sumUp(rows);
+  const up = shares.filter((s) => s.gain >= 0).length;
+  const byPrice = [...shares].sort((a, b) => b.price - a.price);
+  const coins = (share) => Math.max(1, Math.round(share.price / COIN_WORTH));
 
   useEffect(() => {
-    const lenis = new Lenis({
-      duration: 1.2,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      orientation: 'vertical',
-      smoothWheel: true,
-      wheelMultiplier: 1,
-      smoothTouch: false,
-      touchMultiplier: 2,
-    });
-    
-    // Preload 3D models as soon as the page component mounts
-    useGLTF.preload('/colored_coins.glb');
-    useGLTF.preload('/bitcoin_final.glb');
-    useGLTF.preload('/cubee.glb');
-
-    // Intersection Observer for lazy loading components
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setIsVisible(prev => ({
-              ...prev,
-              [entry.target.id]: true
-            }));
-          } else {
-            setIsVisible(prev => ({
-              ...prev,
-              [entry.target.id]: false
-            }));
-          }
-        });
-      },
-      { threshold: 0.2 } // Slightly increase threshold to load earlier
-    );
-
-    // Observe sections
-    const sections = document.querySelectorAll('.section-observer');
-    sections.forEach(section => observer.observe(section));
-    
-    function raf(time) {
-      lenis.raf(time);
-      requestAnimationFrame(raf);
+    if (!stage) return undefined;
+    const scene = director.current = stage.createLanding(stage, root.current, { per: COIN_WORTH, line: APPLE, onPass: setPassed });
+    scene.setShares(shares);
+    if (entered) stage.direct(scene, { duration: 1.3 });
+    else {
+      scene.hold();
+      stage.direct(scene, { duration: 0 });
+      stage.warm();
     }
-    
-    const rafId = requestAnimationFrame(raf);
-    
-    return () => {
-      cancelAnimationFrame(rafId);
-      lenis.destroy();
-      observer.disconnect();
-    };
-  }, []);
-    
+    return () => { scene.destroy(); director.current = null; };
+    // Prices and `entered` reach the scene through the effects below; only a new stage needs a new scene.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { director.current?.setShares(shares); }, [pricedOn]);
+  useEffect(() => {
+    if (!entered) return undefined;
+    if (director.current && !returning.current) director.current.welcome(() => setLanded(true));
+    else setLanded(true);
+    const nudge = setInterval(() => director.current?.nudge(), 7000);
+    return () => clearInterval(nudge);
+  }, [entered]);
+
+  const addOwn = async (purchase) => {
+    const bars = await api(`/api/market/latest-bars?symbols=${purchase.symbol}`);
+    setOwn((rest) => [
+      priceHolding({ ...purchase, name: 'Added by you', currentPrice: bars[purchase.symbol]?.c, own: true }),
+      ...rest.filter((h) => h.symbol !== purchase.symbol || h.date !== purchase.date),
+    ]);
+  };
+
   return (
-    <div className="landing-container">
-      <div className="navbar">
-        <div className="logo-container">
-          <svg className="logo-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M3 3V21H21" stroke="#FF6B00" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-            <path d="M7 14L11 10L15 14L21 8" stroke="#FF6B00" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
-          <span className="logo-text">Stoxly</span>
+    <main ref={root} className="landing" data-returning={returning.current || undefined}>
+      <section className="act" data-act>
+        <div className="scene" data-scene>
+          <div className="board" data-board>
+            <i className="zero" />
+            {shares.map((s) => (
+              <p key={s.symbol} className="mark result" data-result={s.symbol}><b>{s.symbol}</b> {signedPercent(s.percent)}</p>
+            ))}
+          </div>
+
+          <div className="sheet" data-sheet>
+            <div className="hero" data-hero data-seen={landed || undefined}>
+              <h1>
+                <Word i={0}>You look</Word> <br className="break-tall" /><Word i={1}>good</Word>{' '}
+                <br className="break-wide" /><Word i={2}>on</Word> <br className="break-tall" /><Word i={3}>paper.</Word>
+              </h1>
+              <div className="hero-foot">
+                <div className="hero-lead rise" data-quiet style={{ '--delay': '0.6s' }}>
+                  <p>Stoxly tracks your US shares at live prices: what you paid, what they&rsquo;re worth now, and the difference.</p>
+                  <Link to="/signup" className="button">Open an account</Link>
+                </div>
+                <dl className="facts rise" data-quiet style={{ '--delay': '0.75s' }}>
+                  <div><dt>One share of each, {longDate(BOUGHT_ON)}</dt><dd>{money(market.cost)}</dd></div>
+                  <div><dt>Last price, {pricedOn}</dt><dd>{money(market.value)}</dd></div>
+                  <div><dt>On paper</dt><dd>{signedMoney(market.gain)}</dd></div>
+                </dl>
+              </div>
+            </div>
+            {shares.map((s) => (
+              <p key={s.symbol} className="mark price" data-label={s.symbol}><b>{s.symbol}</b> {money(s.price)}</p>
+            ))}
+          </div>
+
+          <header className="caption caption-stacks">
+            <h2><Lines of={['One share', 'of each, stacked']} /></h2>
+            <p className="rise">
+              Each coin is ${COIN_WORTH}. {byPrice[0].name} stands {coins(byPrice[0])} high, {byPrice.at(-1).name} {coins(byPrice.at(-1))}.
+            </p>
+          </header>
+          <header className="caption caption-toss">
+            <h2><Lines of={['Heads,', 'you\u2019re ahead']} /></h2>
+            <p className="rise">
+              {WORDS[up]} of the nine are up since {longDate(BOUGHT_ON)} and land on heads. {WORDS[9 - up]} are down: tails.
+            </p>
+          </header>
         </div>
-        
-        <div className="nav-links">
-          <a href="#features">Features</a>
-          <a href="#testimonials">Testimonials</a>
-          <a href="#about-us">About us</a>
-          <a href="#faq">FAQ</a>
-          <a href="#contact">Contact</a>
-        </div>
-        
-        <Link to="/dashboard" className="start-trading-btn">Portfolio</Link>
-        
-        <div className="mobile-menu-btn">
-          <div className="bar"></div>
-          <div className="bar"></div>
-          <div className="bar"></div>
-        </div>
-      </div>
-      
-      <div id="hero" className="hero-section section-observer">
-        <div className="hero-content">
-          <h1 className="main-heading">Step into the Future of Stock Portfolio Management</h1>
-          <p className="sub-heading">
-            Maximize your investment potential with a powerful platform built to shape the 
-            future of personal finance management
+      </section>
+
+      <section className="ledger torn-above torn-below">
+        <header data-see>
+          <h2><Lines of={['On paper, you\u2019d be', `${total.gain < 0 ? 'down' : 'up'} ${money(Math.abs(total.gain))}`]} /></h2>
+          <p className="rise">
+            One share of each, bought on {longDate(BOUGHT_ON)} and priced on {pricedOn}.
+            Add a share of your own and the total moves with it.
           </p>
-          
-          <div className="cta-buttons">
-            <Link to="/login" className="sign-up-btn">Get Started</Link>
-          </div>
-        </div>
-        
-        <div className="hero-3d-container">
-          {isVisible.hero && (
-            <Suspense fallback={<LoadingFallback />}>
-              <Hero3DScene />
-            </Suspense>
-          )}
-        </div>
-      </div>
+        </header>
+        <HoldingForm label="Add to the table" onSave={addOwn} />
+        <HoldingsTable caption="One share of each of nine companies" holdings={rows} dock={shares.map((s) => s.symbol)} />
+      </section>
 
-      <div id="bitcoin" className="hero-section2 section-observer">
-        {isVisible.bitcoin && (
-          <Suspense fallback={<LoadingFallback />}>
-            <BitcoinModel />
-          </Suspense>
-        )}
-        <section className="trading-interface">
-          <div className="trading-header">
-            <Suspense fallback={<div>JOIN THE REVOLUTION</div>}>
-              <ScrollFloat containerClassName="trading-subtitle">
-                JOIN THE REVOLUTION
-              </ScrollFloat>
-            </Suspense>
-            <h2 className="trading-title">Setting a New Standard in STOCK PORTFOLIO MANAGEMENT</h2>
-            <p className="trading-description">
-              Our innovative dynamic UI technology delivers unmatched performance, making stock portfolio management more effective.
+      <section className="ride" data-ride>
+        <div className="ride-view">
+          <header data-see>
+            <h2><Lines of={['Every holding', 'gets its chart']} /></h2>
+            <p className="rise">
+              This is Apple since {longDate(BOUGHT_ON)}, month by month. In your account each share opens its full TradingView chart.
             </p>
-          </div>
-
-          <div className="trading-dashboard features-dashboard">
-            <div className="feature-box">
-              <h3 className="feature-title">🔐 Secure Authentication</h3>
-              <p className="feature-desc">User login and registration powered by JWT.</p>
-              <h3 className="feature-title">📊 Portfolio Dashboard</h3>
-              <p className="feature-desc">Add, update, and remove stocks in a personal portfolio.</p>
-            </div>
-            <div className="feature-box">
-              <h3 className="feature-title">📈 Live Market Data</h3>
-              <p className="feature-desc">Real-time stock prices and updates via Alpaca API and WebSocket.</p>
-              <h3 className="feature-title">📉 Analytics & Insights</h3>
-              <p className="feature-desc">Visualize profits, losses, and historical trends.</p>
-            </div>
-            <div className="feature-box">
-              <h3 className="feature-title">🌐 3D Interactive UI</h3>
-              <p className="feature-desc">Engaging, animated elements and charts powered by Three.js.</p>
-              <h3 className="feature-title">📰 Market News</h3>
-              <p className="feature-desc">Stay updated with top headlines and movers in the stock market.</p>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <div id="cubee" className="hero-section3 section-observer">
-        <div className="universe-interface">
-          <div className="universe-header">
-            <Suspense fallback={<div>THE MARKET UNIVERSE</div>}>
-              <ScrollFloat containerClassName="universe-subtitle">
-                THE MARKET UNIVERSE
-              </ScrollFloat>
-            </Suspense>
-            <h2 className="universe-title">Entire US Market Universe</h2>
-            <p className="universe-description">
-              Experience the comprehensive selection of US stocks available on our platform. 
-              From major stocks to emerging stocks, we've got your stock trading needs covered.
-            </p>
-          </div>
-          <div className="crypto-icons-container">
-            {isVisible.cubee && (
-              <>
-                <Suspense fallback={<LoadingFallback />}>
-                  <IconStrip position="top" />
-                  <CubeeModel />
-                  <IconStrip position="bottom" />
-                </Suspense>
-              </>
-            )}
+          </header>
+          <div
+            className="ride-chart" data-track role="img"
+            aria-label={`Apple went from ${money(APPLE[0].price)} on ${longDate(BOUGHT_ON)} to ${money(APPLE.at(-1).price)} on ${longDate(APPLE.at(-1).date)}.`}
+          >
+            <PriceLine />
+            <p className="ride-bought" style={{ bottom: `${priceHeight(APPLE[0].price) * 100}%` }}>Bought at {money(APPLE[0].price)}</p>
+            <p className="ride-tag" data-tag><b>{money(APPLE[passed].price)}</b> {longDate(APPLE[passed].date)}</p>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div id="dashboard" className="hero-section4 section-observer">
-        <div className="dashboard-showcase">
-          <div className="section-content">
-            <div className="text-content">
-              <h3 className="section-subtitle">DYNAMIC DASHBOARD</h3>
-              <h2 className="section-title">Unlock Revolutionary Trading Technology</h2>
-              <p className="section-description">
-                Experience seamless trading with our advanced dashboard, designed to provide real-time insights
-                and intuitive control over your portfolio.
-              </p>
-            </div>
-            <div className="dashboard-preview">
-              <div className="dashboard-image">
-                <div className="glow-effect"></div>
-                <img src="/dashboard-preview.png" alt="Trading Dashboard Interface" loading="lazy" />
-              </div>
-              <div className="dashboard-cta-btn-container">
-                <Link to="/login" className="sign-up-btn">Get Started</Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      
-      <footer className="footer">
-        <div className="footer-container">
-          <div className="footer-column">
-            <div className="footer-logo">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M3 3V21H21" stroke="#FF6B00" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                <path d="M7 14L11 10L15 14L21 8" stroke="#FF6B00" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-              <span>Stoxly</span>
-            </div>
-            <p style={{ color: 'rgba(255, 255, 255, 0.7)', marginBottom: '1rem', maxWidth: '300px' }}>
-              Your trusted partner in portfolio management.
-            </p>
-            <div className="footer-social">
-              <a href="#" className="social-icon">
-                <FaTwitter />
-              </a>
-              <a href="#" className="social-icon">
-                <FaLinkedinIn />
-              </a>
-              <a href="https://github.com/kalviumcommunity/S64_DivyanshuVerma_Capstone_Stoxly" className="social-icon">
-                <FaGithub />
-              </a>
-            </div>
-          </div>
+      <Perks />
 
-          <div className="footer-column">
-            <h3>Company</h3>
-            <div className="footer-links">
-              <a href="">About Us</a>
-            </div>
-          </div>
+      <div className="last" data-finale>
+      <section className="finale" data-see>
+        <h2><Lines of={['Put yours', 'on paper']} /></h2>
+        <Link to="/signup" className="button rise">Open an account</Link>
+      </section>
 
-          <div className="footer-column">
-            <h3>Resources</h3>
-            <div className="footer-links">
-              <a href="https://docs.alpaca.markets/docs/getting-started">Documentation</a>
-              <a href="https://docs.alpaca.markets/reference">API Reference</a>
-              <a href="https://docs.alpaca.markets/docs/getting-started-with-alpaca-market-data">Market Data</a>
-            </div>
-          </div>
-
-          <div className="footer-column">
-            <h3>Support</h3>
-            <div className="footer-links">
-              <a href="mailto:divyanshuverma811@gmail.com">Contact Us</a>
-              <a href="https://s3.amazonaws.com/files.alpaca.markets/disclosures/library/TermsAndConditions.pdf">Terms of Service</a>
-            </div>
-          </div>
-        </div>
-        
-        <div className="footer-bottom">
-          <p>&copy; 2025 Stoxly. All rights reserved.</p>
-        </div>
+      <footer className="footer" data-floor>
+        <ul>
+          <li><Link to="/login" className="link">Sign in</Link></li>
+          <li><Link to="/signup" className="link">Open an account</Link></li>
+          <li><a href={REPO} className="link">Source code on GitHub</a></li>
+          <li><a href="mailto:divyanshuverma811@gmail.com" className="link">Email the maker</a></li>
+        </ul>
+        <p>
+          Stoxly keeps count. It can&rsquo;t place trades or move your money. Prices by Alpaca, charts by TradingView.
+          Company names and logos belong to their owners.
+        </p>
       </footer>
-    </div>
+      </div>
+    </main>
   );
-};
-
-export default LandingPage;
+}

@@ -1,85 +1,273 @@
+@font-face {
+  font-family: Besley;
+  src: url('./assets/fonts/besley.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Public Sans';
+  src: url('./assets/fonts/publicsans.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@property --notch {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 9px;
+}
+
 :root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
+  --paper: #f6c3b3;
+  --paper-light: #fbe2d8;
+  --ink: #0c3b35;
+  --desk: #0a332e;
+  --gain: #0a5c36;
+  --loss: #9f0f1f;
+  --rule: rgb(12 59 53 / 0.28);
+  --edge: clamp(26px, 5.6vw, 92px);
+  --screen: 100svh;
+  --glide: cubic-bezier(0.16, 1, 0.3, 1);
+  --serif: Besley, Georgia, serif;
 
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #000000;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--paper);
+  font: 400 1.0625rem/1.5 'Public Sans', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--ink) transparent;
+  transition: background 0s 0.7s; /* waits for the next page to spread over it */
 }
 
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
+html[data-tone='dark'] {
+  background: var(--desk);
+  scrollbar-color: var(--paper) transparent;
 }
-a:hover {
-  color: #535bf2;
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul,
+table {
+  margin: 0;
   padding: 0;
-  background-color: #050505;
-  min-height: 100vh;
-  width: 100%;
 }
 
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  font-weight: 800;
+  font-variant-numeric: normal; /* Besley's tabular zero has no bold */
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+  text-wrap: balance;
 }
 
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
+h2 {
+  font-size: clamp(2.2rem, 5.7vw, 6rem);
+}
+
+p {
+  text-wrap: pretty; /* no single word on the last line */
+}
+
+ul {
+  list-style: none;
+}
+
+img,
+svg {
+  display: block;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+}
+
+::selection {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+/* A ticket: ink with its corners punched out. The punch widens under the pointer. */
+.button {
+  position: relative;
+  z-index: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  padding: 0 1.9rem;
+  border: 0;
+  background: none;
+  color: var(--paper-light);
+  font-weight: 650;
+  white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
-  transition: border-color 0.25s;
-}
-button:hover {
-  border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
+  transition: --notch 0.4s var(--glide), scale 0.3s var(--glide);
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
+.button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ink);
+  mask:
+    radial-gradient(circle at 0 0, transparent var(--notch), #000 calc(var(--notch) + 0.6px)),
+    radial-gradient(circle at 100% 0, transparent var(--notch), #000 calc(var(--notch) + 0.6px)),
+    radial-gradient(circle at 0 100%, transparent var(--notch), #000 calc(var(--notch) + 0.6px)),
+    radial-gradient(circle at 100% 100%, transparent var(--notch), #000 calc(var(--notch) + 0.6px));
+  mask-composite: intersect;
+}
+
+.button:hover {
+  --notch: 17px;
+}
+
+.button:active {
+  scale: 0.97;
+}
+
+.button[aria-busy='true'] {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+/* Links whose underline is redrawn on hover. */
+.link {
+  display: inline-block;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat content-box;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-size 0.45s var(--glide);
+}
+
+.link:hover {
+  animation: redraw 0.7s var(--glide);
+}
+
+@keyframes redraw {
+  0% { background-size: 100% 1px; background-position: 100% 100%; }
+  45% { background-size: 0 1px; background-position: 100% 100%; }
+  46% { background-size: 0 1px; background-position: 0 100%; }
+  100% { background-size: 100% 1px; background-position: 0 100%; }
+}
+
+/* Paper torn off along a perforation, above or below the section. */
+.torn-above::before,
+.torn-below::after {
+  content: '';
+  position: absolute;
+  inset: -11px 0 auto;
+  height: 12px;
+  background: radial-gradient(circle at 50% 0, transparent 7px, var(--paper) 7.6px) 50% 0 / 24px 12px repeat-x;
+}
+
+.torn-below::after {
+  inset: auto 0 -11px;
+  rotate: 180deg;
+}
+
+/* Names and figures, ruled like an account. */
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.facts dd {
+  font-weight: 700;
+  text-align: right;
+}
+
+.facts div:last-child {
+  border-top: 2px solid var(--ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.gain { color: var(--gain); }
+.loss { color: var(--loss); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Text that comes up out of its own line. */
+.line {
+  display: block;
+  overflow: visible clip;
+  padding-block: 0.12em 0.26em;
+  margin-block: -0.12em -0.26em;
+}
+
+.line > span {
+  display: block;
+  translate: 0 130%;
+  transition: translate 1.25s var(--glide);
+  transition-delay: calc(var(--delay, 0s) + var(--i, 0) * 90ms);
+}
+
+.rise {
+  opacity: 0;
+  translate: 0 26px;
+  transition: opacity 0.9s ease-out, translate 1.1s var(--glide);
+  transition-delay: calc(var(--delay, 0s) + var(--i, 0) * 80ms);
+}
+
+[data-seen] .line > span,
+[data-seen] .rise,
+[data-seen].rise {
+  opacity: 1;
+  translate: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
   }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
-  }
-}
-
-/* Add IconStrip positioning for signup page */
-.signup-container .icon-strip.bottom {
-  bottom: 7%;
-}
-
-.signup-container .icon-strip.top {
-  top: 7%;
-}
-
-.login-container .icon-strip.bottom {
-  bottom: 7%;
-}
-
-.login-container .icon-strip.top {
-  top: 7%;
 }
