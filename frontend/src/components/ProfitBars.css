@@ -1,0 +1,191 @@
+.profit {
+  position: relative;
+  display: grid;
+  gap: 1.6rem;
+  padding: clamp(5rem, 9vw, 8rem) var(--edge);
+  color: var(--paper);
+  background: radial-gradient(120% 90% at 50% 80%, #125247, var(--desk) 62%, #072723);
+}
+
+.profit header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.4rem 3rem;
+}
+
+.profit > p {
+  max-width: 36rem;
+}
+
+.switch {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid;
+}
+
+.switch label {
+  position: relative;
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.switch span {
+  display: grid;
+  place-items: center;
+  min-height: 2.9rem;
+  padding: 0 1.2rem;
+  font-weight: 600;
+  transition: background 0.3s, color 0.3s;
+}
+
+.switch label:hover span {
+  background: rgb(246 195 179 / 0.16);
+}
+
+.switch input:checked + span {
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.switch input:focus-visible + span {
+  outline: 3px solid;
+  outline-offset: 4px;
+}
+
+/* Bars start at zero, which moves with the numbers. Losses are hatched, so colour is never the only sign. */
+.bars {
+  display: grid;
+  margin-top: 1rem;
+}
+
+.bars li {
+  display: grid;
+  grid-template-columns: 4.6rem 1fr;
+  align-items: center;
+  min-height: 2.7rem;
+}
+
+.bars b {
+  font-family: var(--serif);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.bar-track {
+  position: relative;
+  align-self: stretch;
+  margin-inline: var(--before) var(--after); /* room for the figures */
+}
+
+.bar-track::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 var(--zero);
+  width: 1px;
+  background: currentColor;
+  opacity: 0.6;
+  transition: left 0.9s var(--glide);
+}
+
+.bar-track i {
+  position: absolute;
+  top: calc(50% - 10px);
+  left: var(--zero);
+  width: var(--size);
+  height: 20px;
+  border-radius: 0 4px 4px 0;
+  background: currentColor;
+  transition: left 0.9s var(--glide), width 0.9s var(--glide), translate 0.3s;
+}
+
+.under .bar-track i {
+  translate: -100% 0;
+  border-radius: 4px 0 0 4px;
+  background: repeating-linear-gradient(90deg, currentColor 0 1.5px, transparent 1.5px 5px);
+}
+
+.bar-value {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--zero) + var(--size) + 0.7rem);
+  translate: 0 -50%;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: left 0.9s var(--glide);
+}
+
+.under .bar-value {
+  left: calc(var(--zero) - var(--size) - 0.7rem);
+  translate: -100% -50%;
+}
+
+.bar-more {
+  position: absolute;
+  left: calc(100% + 0.6rem);
+  opacity: 0;
+  font-weight: 400;
+  transition: opacity 0.2s;
+}
+
+.under .bar-more {
+  left: auto;
+  right: calc(100% + 0.6rem);
+}
+
+.bars li:is(:hover, :focus-visible) .bar-more {
+  opacity: 1;
+}
+
+.bars li:hover {
+  background: linear-gradient(90deg, transparent, rgb(246 195 179 / 0.09) 20% 80%, transparent);
+}
+
+@media (max-width: 900px) {
+  .bars li {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+    padding: 0.55rem 0;
+    border-top: 1px solid rgb(246 195 179 / 0.28);
+  }
+
+  .bar-track {
+    display: grid;
+    min-height: 1.6rem;
+    margin-inline: 0;
+  }
+
+  .bar-track::before,
+  .bar-track i {
+    top: auto;
+    bottom: 0;
+  }
+
+  .bar-track::before {
+    height: 1.6rem;
+  }
+
+  /* No room beside the bar: the figure moves up next to the name. */
+  .bars .bar-value {
+    top: -1.7rem;
+    left: auto;
+    right: 0;
+    translate: none;
+    transition: none;
+  }
+
+  .bars .bar-more {
+    position: static;
+    margin-left: 0.4rem;
+    opacity: 1;
+  }
+}

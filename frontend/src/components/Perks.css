@@ -1,0 +1,102 @@
+.perks {
+  display: grid;
+  gap: clamp(2.5rem, 5vw, 4.5rem);
+  padding: clamp(5rem, 10vw, 9rem) 0 0;
+}
+
+.perks h2 {
+  padding: 0 var(--edge);
+}
+
+.perks li {
+  position: relative;
+  z-index: 0;
+  border-top: 1px solid var(--rule);
+  transition: color 0.3s;
+}
+
+.perks li:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Ink runs in from the top and drains out at the bottom. */
+.perks li::before {
+  content: '';
+  position: absolute;
+  inset: -1px 0;
+  z-index: -1;
+  background: var(--ink);
+  scale: 1 0;
+  transform-origin: 50% 100%;
+  transition: scale 0.55s var(--glide);
+}
+
+.perks li > div {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr auto;
+  align-items: center;
+  gap: 0.6rem 2rem;
+  padding: clamp(1.4rem, 2.6vw, 2.4rem) var(--edge);
+}
+
+.perks h3 {
+  font-size: clamp(1.9rem, 4.2vw, 4rem);
+  transition: translate 0.55s var(--glide);
+}
+
+.perks p {
+  max-width: 24rem;
+}
+
+.perks svg {
+  width: clamp(3rem, 4.6vw, 4.5rem);
+  height: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: rotate 0.7s var(--glide), scale 0.7s var(--glide);
+}
+
+.perks .ink {
+  fill: currentColor;
+}
+
+.perks .hand {
+  stroke-width: 3.4;
+}
+
+@media (hover: hover) {
+  .perks li:hover {
+    color: var(--paper);
+  }
+
+  .perks li:hover::before {
+    scale: 1;
+    transform-origin: 50% 0;
+  }
+
+  .perks li:hover h3 {
+    translate: 0.6rem 0;
+  }
+
+  .perks li:hover svg {
+    rotate: -8deg;
+    scale: 1.14;
+  }
+}
+
+@media (max-width: 760px) {
+  .perks li > div {
+    grid-template-columns: 1fr auto;
+  }
+
+  .perks p {
+    grid-row: 2;
+  }
+
+  .perks svg {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+}

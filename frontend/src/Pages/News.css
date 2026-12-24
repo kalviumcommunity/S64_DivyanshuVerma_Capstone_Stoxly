@@ -1,0 +1,187 @@
+.news {
+  display: grid;
+  align-content: start;
+  gap: clamp(2.5rem, 5vw, 4.5rem);
+  min-height: 100svh;
+  padding: calc(var(--top) + 1.5rem) var(--edge) clamp(4rem, 8vw, 7rem);
+}
+
+.news > header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 30rem);
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.8rem 3rem;
+}
+
+.news h1 {
+  font-size: min(8.6vw, 15.5svh);
+  line-height: 0.93;
+  letter-spacing: -0.055em;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.chips button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1.5px solid var(--ink);
+  background: none;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.25s, color 0.25s;
+}
+
+.chips button:hover {
+  background: rgb(12 59 53 / 0.1);
+}
+
+.chips button[aria-pressed='true'] {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+/* The first story leads: two columns wide and two rows deep. */
+.stories {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 clamp(1.8rem, 3.4vw, 3.4rem);
+}
+
+.story {
+  padding: 1.4rem 0 2.6rem;
+  border-top: 1px solid var(--ink);
+}
+
+.story:first-child {
+  grid-area: 1 / 1 / 3 / 3;
+  border-top: 4px double;
+}
+
+.story a {
+  display: grid;
+  gap: 0.9rem;
+  text-decoration: none;
+}
+
+.story h2 {
+  font-size: clamp(1.45rem, 2vw, 1.9rem);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  text-wrap: pretty;
+  text-decoration: underline 0 transparent;
+  text-underline-offset: 0.1em;
+  transition: text-decoration-color 0.3s;
+}
+
+.story a:hover h2 {
+  text-decoration: underline 0.05em currentColor;
+}
+
+.story:first-child h2 {
+  font-size: clamp(2rem, 4.2vw, 4.2rem);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+
+.story-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.story-summary:empty {
+  display: none;
+}
+
+.story-source {
+  font-size: 0.9375rem;
+}
+
+/* Photographs are printed in ink on the pink stock, and turn to colour under the pointer. */
+.story-picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  isolation: isolate;
+  background: var(--paper);
+}
+
+.story-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: multiply;
+  filter: grayscale(1) contrast(1.25) brightness(1.15);
+  transition: filter 0.5s, scale 1.2s var(--glide);
+}
+
+.story-picture::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  mix-blend-mode: lighten;
+  transition: opacity 0.5s;
+}
+
+.story a:is(:hover, :focus-visible) img {
+  mix-blend-mode: normal;
+  filter: none;
+  scale: 1.03;
+}
+
+.story a:is(:hover, :focus-visible) .story-picture::after {
+  opacity: 0;
+}
+
+@media (max-width: 1000px) {
+  .news > header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chips {
+    justify-content: flex-start;
+  }
+
+  .stories {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .story:first-child {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+}
+
+@media (max-width: 600px) {
+  .news h1 {
+    font-size: 14vw;
+  }
+
+  .chips {
+    flex-wrap: nowrap;
+    margin-inline: calc(-1 * var(--edge));
+    padding: 0 var(--edge) 0.6rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .chips button {
+    flex: none;
+  }
+
+  .stories {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .story:first-child {
+    grid-area: auto;
+  }
+}

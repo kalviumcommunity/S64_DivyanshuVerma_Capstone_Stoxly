@@ -1,0 +1,91 @@
+.account {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: calc(5.8rem + 12vw) 16px 3rem;
+  background: radial-gradient(90% 80% at 50% 50%, #14594d, var(--desk) 68%, #072723) fixed;
+}
+
+.slip {
+  display: grid;
+  gap: 1.25rem;
+  width: min(100%, 33rem);
+  padding: clamp(2.8rem, 6.6svh, 3.8rem) clamp(2.4rem, 6vw, 4.2rem);
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 24px 60px rgb(4 20 17 / 0.45);
+}
+
+@media (min-width: 950px) {
+  .account {
+    padding-block: 1.5rem;
+  }
+
+  .slip {
+    rotate: -1.26deg; /* 0.022 rad in stage/auth.js, which draws the frame */
+  }
+}
+
+.slip h1 {
+  font-size: clamp(2.2rem, 7.6vw, 2.95rem);
+}
+
+.google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  min-height: 3.25rem;
+  border: 1.5px solid var(--ink);
+  font-weight: 650;
+  text-decoration: none;
+  transition: background 0.25s;
+}
+
+.google:hover {
+  background: var(--paper-light);
+}
+
+.google-mark {
+  width: 1.25rem;
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--rule);
+}
+
+.slip form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.slip .button {
+  margin-top: 0.5rem;
+}
+
+.account-field {
+  position: relative;
+}
+
+.account-field .link {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.account-field .form-error {
+  margin-top: 0.35rem;
+  font-size: 0.9375rem;
+}

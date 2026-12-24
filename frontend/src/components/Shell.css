@@ -1,0 +1,150 @@
+.shell {
+  position: relative;
+  overflow: clip;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* On the dashboard the canvas scrolls away with the first screen, so the coins there never lag behind the page. */
+.stage[data-part-of-page] {
+  position: absolute;
+  bottom: auto;
+  mask: linear-gradient(#000 calc(100% - 3.2rem), transparent); /* long shadows fade out instead of being cut */
+}
+
+.stage canvas {
+  display: block;
+}
+
+/* Coming from another page, a page spreads from the point that was clicked. */
+[data-returning] {
+  animation: spread 0.9s var(--glide);
+}
+
+@keyframes spread {
+  from { clip-path: circle(0 at var(--x, 50vw) var(--y, 50vh)); }
+  to { clip-path: circle(150vmax at var(--x, 50vw) var(--y, 50vh)); }
+}
+
+.nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(30px, 4vw, 60px) var(--edge) 1rem;
+  color: var(--ink);
+  font-weight: 600;
+  pointer-events: none;
+  transition: color 0.4s, padding 0.6s var(--glide), background 0.3s;
+}
+
+html[data-scrolled]:not([data-tone='sheet']) .nav {
+  padding-top: 1rem;
+}
+
+html[data-scrolled][data-tone='light'] .nav {
+  background: var(--paper);
+}
+
+.nav a {
+  white-space: nowrap;
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+.nav nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 2vw, 2rem);
+}
+
+.nav-open {
+  padding: 0.55rem 1.1rem;
+  border: 1.5px solid currentColor;
+  transition: background 0.25s, color 0.25s;
+}
+
+.nav-open:hover {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+html[data-tone='dark'] .nav {
+  color: var(--paper);
+}
+
+html[data-tone='dark'] .nav-open:hover {
+  color: var(--ink);
+  background: var(--paper);
+  border-color: var(--paper);
+}
+
+/* Without WebGL a line takes the place of the braided frame, and the bar stays at the top of the page, on its colour. */
+[data-flat] .nav {
+  position: absolute;
+}
+
+[data-flat] :is(.sheet, .slip) {
+  outline: 2px solid;
+  outline-offset: -20px;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: 800 1.6rem/1 var(--serif);
+  letter-spacing: -0.05em;
+}
+
+.logo svg {
+  transition: rotate 0.9s var(--glide);
+}
+
+a:hover > .logo svg {
+  rotate: 90deg;
+}
+
+@media (max-width: 480px) {
+  .nav nav {
+    gap: 0.7rem;
+    font-size: 0.9375rem;
+  }
+
+  .nav-open {
+    padding: 0.45rem 0.7rem;
+  }
+
+  .nav-open span {
+    display: none;
+  }
+
+  .nav .logo {
+    gap: 0.35rem;
+    font-size: 1.4rem;
+  }
+
+  .nav .logo svg {
+    width: 25px;
+  }
+}
+
+@media (max-height: 500px) {
+  .nav {
+    padding-top: 24px;
+  }
+}
+
+@media (max-width: 370px) {
+  .nav-open {
+    display: none;
+  }
+}

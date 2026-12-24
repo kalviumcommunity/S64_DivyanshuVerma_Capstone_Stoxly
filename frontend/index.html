@@ -2,15 +2,36 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Stoxly</title>
+    <title>Stoxly: your US shares at live prices</title>
+    <meta name="description" content="Stoxly tracks your US shares at live prices: what you paid, what they're worth now, and the difference." />
+    <meta name="theme-color" content="#f6c3b3" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" href="/src/assets/fonts/besley.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/assets/fonts/publicsans.woff2" as="font" type="font/woff2" crossorigin />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://stoxly.netlify.app/" />
+    <meta property="og:title" content="Stoxly: your US shares at live prices" />
+    <meta property="og:description" content="What you paid, what they're worth now, and the difference." />
+    <meta property="og:image" content="https://stoxly.netlify.app/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      html { background: #f6c3b3; }
+      .first { position: fixed; inset: 0; width: 64px; margin: auto; animation: first 2s ease-in-out infinite alternate; }
+      @keyframes first { from { opacity: 0.35; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Seen until the script arrives and draws the loader in its place. -->
+      <svg class="first" viewBox="-16 -16 32 32" fill="none" stroke="#0c3b35" stroke-width="1.4" aria-hidden="true">
+        <ellipse rx="14.6" ry="6.2" />
+        <ellipse rx="14.6" ry="6.2" transform="rotate(45)" />
+        <ellipse rx="14.6" ry="6.2" transform="rotate(90)" />
+        <ellipse rx="14.6" ry="6.2" transform="rotate(135)" />
+      </svg>
+      <noscript>Stoxly needs JavaScript to show your shares.</noscript>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
-    <!-- Vanta.js and Three.js CDN scripts -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r121/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.dots.min.js"></script>
   </body>
 </html>
